@@ -7,6 +7,7 @@ This repository is the source used to build the public Windows installers.
 ## Download
 
 - Windows installers: https://github.com/rframerff-blip/Albert-Installers/releases
+- Linux edition source: https://github.com/rframerff-blip/Albert-Linux
 - Albert page: https://life-mattersfaith.net/albert.html
 
 ## Build the installers
