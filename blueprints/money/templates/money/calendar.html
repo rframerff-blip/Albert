@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trade calendar{% if view %} &middot; {{ view.label }}{% endif %} &middot; The Money Machine</title>
+{% include "money/_trade_pages_style.html" %}
+</head>
+<body>
+<div class="wrap">
+<header class="bar">
+  <h1>THE MONEY MACHINE</h1>
+  <span><a class="back" href="{{ url_for('money.index') }}">&larr; Money Machine</a>
+  <a class="exit" href="{{ exit_url }}">Exit</a></span>
+</header>
+{% if error or not view %}
+  <div class="card"><p class="small">The calendar isn't available: {{ error or 'no data' }}</p></div>
+{% else %}
+<div class="card" id="calendar">
+  <div class="nav">
+    {% if view.prev %}<a class="btn" id="prev-month" href="{{ url_for('money.trade_calendar', year=view.prev.year, month=view.prev.month) }}">&larr; {{ view.prev.label }}</a>{% else %}<a class="btn off">&larr;</a>{% endif %}
+    <h2 id="cal-title"><span class="small" style="font-size:12px;letter-spacing:.08em;text-transform:uppercase">New trades</span><br>{{ view.label }}</h2>
+    {% if view.next %}<a class="btn" id="next-month" href="{{ url_for('money.trade_calendar', year=view.next.year, month=view.next.month) }}">{{ view.next.label }} &rarr;</a>{% else %}<a class="btn off">&rarr;</a>{% endif %}
+  </div>
+  <div class="mgrid" id="month-box">
+    <div class="mcell"><span class="small">Winning trades</span><b class="up">{{ view.win_count }}</b>
+      <span class="up">+${{ '{:,.2f}'.format(view.win_amount) }}</span></div>
+    <div class="mcell"><span class="small">Losing trades</span><b class="down">{{ view.loss_count }}</b>
+      <span class="down">{{ '−' if view.loss_amount < 0 else '' }}${{ '{:,.2f}'.format(view.loss_amount|abs) }}</span></div>
+    <div class="mcell mtotal {{ view.state }}" id="month-total"><span>Month total</span>
+      <b>{{ '+' if view.total >= 0 else '−' }}${{ '{:,.2f}'.format(view.total|abs) }}</b>
+      <span>{{ view.trade_count }} trade{{ '' if view.trade_count == 1 else 's' }}{% if view.closed_on %} &middot; month saved {{ view.closed_on }}{% elif view.is_current %} &middot; running{% endif %}</span></div>
+  </div>
+  <p class="small" style="margin:12px 0 6px">Each box is one day (Manila date): that day's win or loss and the number of
+    trades, with the month's running total under it. Click a day to see its trades.</p>
+  <div class="cal" id="grid">
+    {% for name in ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] %}<div class="dow">{{ name }}</div>{% endfor %}
+    {% for _ in range(view.lead) %}<div class="blank"></div>{% endfor %}
+    {% for d in view.days %}
+      {% set cls = 'day ' ~ d.state ~ (' today' if d.today else '') ~ (' future' if d.future else '') %}
+      {% if d.count %}
+      <a class="{{ cls }}" id="day-{{ d.on }}" href="{{ url_for('money.trade_day', on=d.on) }}">
+        <span class="n">{{ d.day }}</span>
+        <span class="pnl">{{ '+' if d.pnl >= 0 else '−' }}${{ '{:,.2f}'.format(d.pnl|abs) }}</span>
+        <span class="cnt">{{ d.count }} trade{{ '' if d.count == 1 else 's' }}</span>
+        <span class="run">run {{ '+' if d.running >= 0 else '−' }}${{ '{:,.2f}'.format(d.running|abs) }}</span>
+      </a>
+      {% else %}
+      <div class="{{ cls }}" id="day-{{ d.on }}"><span class="n">{{ d.day }}</span>
+        <span class="cnt">{{ 'no trades' if not d.future else '' }}</span></div>
+      {% endif %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+</div>
+</body>
+</html>

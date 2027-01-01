@@ -1,0 +1,1 @@
+Add your own trading rules here. Albert reads this file on every Money → Rules request.

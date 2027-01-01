@@ -1,0 +1,4 @@
+# Separate CPU environment for pp_table.py (including PP-StructureV3).
+paddlepaddle>=3.3.1
+paddleocr[doc-parser]>=3.8
+pillow

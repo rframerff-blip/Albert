@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>THE RULES &middot; The Money Machine</title>
+{% include "money/_trade_pages_style.html" %}
+<style>
+.rule { white-space: pre-wrap; font-size: 18px; }
+.err { color: var(--red); font-size: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="bar">
+  <h1>THE MONEY MACHINE</h1>
+  <span>
+    <a class="back" href="{{ url_for('money.index') }}">&larr; Money Machine</a>
+    <a class="exit" href="{{ exit_url }}">Exit</a>
+  </span>
+</header>
+<div class="card">
+  <h2>THE RULES</h2>
+  {% if missing %}
+  <p class="err">config/the_rules.txt is missing.</p>
+  {% else %}
+  {% for paragraph in paragraphs %}
+  <p class="rule">{{ paragraph }}</p>
+  {% endfor %}
+  {% endif %}
+</div>
+</div>
+</body>
+</html>

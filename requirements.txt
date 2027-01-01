@@ -1,0 +1,42 @@
+# Main environment: the five Flask tools, the query engine, and the lab pipeline.
+#
+#   python3 -m venv .venv
+#   source .venv/bin/activate
+#   pip install -r requirements.txt
+#
+# On Linux/x86-64, install CPU-only torch FIRST. Otherwise pip resolves the
+# default CUDA wheel behind sentence-transformers and drags in ~3 GB of NVIDIA
+# libraries that an AMD machine will never load:
+#
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+#
+# OCR is deliberately NOT here -- it lives in its own environment so PaddleOCR's
+# dependency tree cannot collide with this one. See requirements-paddle.txt.
+
+flask>=3.1
+psycopg[binary]>=3.3           # every database module; all use psycopg.rows.dict_row
+psycopg-pool>=3.2              # AskEngine.pooled(): Albert reuses connections between questions
+sentence-transformers>=5.5     # all-MiniLM-L6-v2. Must stay 384-dim to match the
+                               # vector(384) columns in chunks and memories.
+pymupdf>=1.27                  # imported as `fitz` in lab_extract.py
+pillow>=12                     # ocr_engine.py
+beautifulsoup4>=4.15           # normalizer.py
+reportlab>=4.0                 # purchasing_pdf.py: the order PDF on Confirm order
+
+# Apple Vision OCR backend. ocr_engine.available_engines() gates this on
+# sys.platform == "darwin", so non-macOS hosts skip it and fall through to Paddle.
+ocrmac>=1.0 ; sys_platform == "darwin"
+
+# Albert's voice page: speech goes to the phone as Ogg Opus (a tenth of WAV).
+soundfile>=0.12
+
+# Robinhood -- Albert's own portfolio connection (portfolio_store.py). Read-only use.
+robin_stocks>=3.4
+pyotp>=2.9                     # optional TOTP for unattended Robinhood logins
+google-auth>=2.40                 # gmail_reader.py (Gmail API, read-only)
+google-auth-oauthlib>=1.2         # scripts/gmail_auth.py
+google-api-python-client>=2.150   # gmail_reader.py
+yt-dlp>=2026.10                    # music.py: YouTube search for Albert's player (no API key)
+exchange-calendars>=4.5           # Money Machine: NYSE sessions (XNYS)
+flask-wtf>=1.2                    # Money Machine: CSRF on the call endpoints
+websockets>=13                    # Money Machine turn board: Alpaca IEX minute bars

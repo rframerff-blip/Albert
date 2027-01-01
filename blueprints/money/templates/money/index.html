@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>The Money Machine</title>
+<style>
+:root { --bg:#f4f1ea; --card:#fffdf8; --ink:#1c1915; --muted:#6b645b; --line:#e4ddd2;
+        --teal:#0f6f68; --teal2:#0b524c; --up:#1f7a4d; --down:#9a3412;
+        --amber:#8a5a12; --amberbg:#fbf3e4; --red:#8f2d2d; --ok:#1f7a4d;
+        --grey:#8a847c; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink);
+       font: 16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1100px; margin: 0 auto; padding: 22px 16px 64px; }
+header.bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+h1 { font-size: 22px; letter-spacing: .04em; margin: 0; }
+h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+     margin: 0 0 10px; }
+a.exit { color: var(--red); text-decoration: none; border: 1px solid var(--line);
+         background: #fff; border-radius: 8px; padding: 6px 12px; font-weight: 600; font-size: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+        padding: 16px 18px; margin: 14px 0; }
+.dots { display: flex; flex-wrap: wrap; gap: 10px 14px; font-size: 13px; color: var(--muted); }
+.dot::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%;
+               margin-right: 5px; background: var(--grey); vertical-align: baseline; }
+.dot.green::before { background: var(--ok); }
+.dot.yellow::before { background: #d4a017; }
+.dot.red::before { background: var(--red); }
+.lockline, .spendline { margin: 6px 0 0; color: var(--muted); font-size: 14px; }
+.spendline.yellow { color: var(--amber); }
+.spendline.red { color: var(--red); font-weight: 600; }
+label.how { display: block; font-weight: 650; margin-bottom: 6px; }
+.help { color: var(--ink); font-size: 14.5px; }
+.help ul, .help ol { margin: 6px 0 8px; padding-left: 1.2em; }
+.help code, code.ex { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13.5px; }
+.small { color: var(--muted); font-size: 13px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+#callform input { flex: 1 1 240px; min-width: 0; }
+input[type=text], textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px;
+        padding: 10px 12px; font: 15px/1.4 inherit; background: #fff; color: var(--ink); }
+textarea { min-height: 64px; resize: vertical; }
+button { appearance: none; border: none; border-radius: 8px; padding: 10px 14px;
+         font: 600 15px inherit; cursor: pointer; }
+button.primary { background: var(--teal); color: #fff; }
+button.primary:hover { background: var(--teal2); }
+button.ghost { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+button:disabled { opacity: .45; cursor: default; }
+.preview { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 12px;
+           background: #f7fbfa; }
+.preview .head { font-weight: 700; }
+.preview .up { color: var(--up); }
+.preview .down { color: var(--down); }
+.warn { background: var(--amberbg); color: var(--amber); border-radius: 8px; padding: 8px 10px;
+        margin: 8px 0; font-size: 14px; }
+.err { color: var(--red); font-size: 14px; margin-top: 8px; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.early { color: var(--grey); }
+td.up, b.up, span.up { color: var(--up); }
+td.down, b.down, span.down { color: var(--down); }
+.sums { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.sums .card { margin: 14px 0 0; }
+.big { font-size: 26px; font-weight: 700; }
+.cohort { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+          padding: 1px 7px; border-radius: 99px; text-transform: uppercase; }
+.cohort.new { background: #e3f1ee; color: var(--teal2); }
+.cohort.old { background: #eeeae3; color: var(--muted); }
+details summary { cursor: pointer; color: var(--muted); font-weight: 600; }
+.monthname { font-size: 20px; font-weight: 700; margin: 0 0 8px; }
+.mgrid { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 8px; }
+.mcell { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: #fff;
+         display: flex; flex-direction: column; font-variant-numeric: tabular-nums; }
+.mcell b { font-size: 20px; }
+.mcell.mtotal.up { background: var(--up); color: #fff; border-color: var(--up); }
+.mcell.mtotal.down { background: var(--down); color: #fff; border-color: var(--down); }
+a.btn { display: inline-block; text-decoration: none; background: var(--teal); color: #fff;
+        border-radius: 8px; padding: 8px 14px; font-weight: 600; font-size: 14px; }
+a.btn:hover { background: var(--teal2); }
+.split { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(260px, .8fr); gap: 14px; }
+iframe.brief { width: 100%; min-height: 420px; border: 1px solid var(--line); border-radius: 8px;
+               background: #fff; }
+.barline { height: 8px; background: #eee; border-radius: 99px; position: relative; margin: 6px 0; }
+.barline > span { display: block; height: 100%; background: var(--teal); border-radius: 99px; }
+.tick { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--ink); }
+.toggle button[aria-pressed="true"] { background: var(--teal); color: #fff; border-color: var(--teal); }
+@media (max-width: 800px) {
+  .split { grid-template-columns: 1fr; }
+  .sums { grid-template-columns: 1fr; }
+  h1 { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="bar">
+  <h1>THE MONEY MACHINE</h1>
+  <span class="row">
+    <a class="btn" id="rules-link" href="{{ url_for('money.rules') }}">THE RULES</a>
+    <a class="btn" id="turns-link" href="{{ url_for('money.turns') }}">Turn board</a>
+    <a class="btn" id="tax-link" href="{{ url_for('money.tax') }}">Tax view</a>
+    <a class="exit" href="{{ exit_url }}">Exit</a>
+  </span>
+</header>
+
+<div class="card" id="status">
+  <div class="dots" id="dots">
+    {% if panels %}
+      {% for d in panels.status %}
+      <span class="dot {{ d.color }}" title="{{ d.title }}">{{ d.job }}</span>
+      {% endfor %}
+    {% endif %}
+  </div>
+  <p class="lockline" id="lockline">
+    {% if panels %}Next lock: {{ panels.next_lock.entry_label }} open — deadline
+      {{ panels.next_lock.deadline_label }} Manila ({{ panels.next_lock.countdown }}){% endif %}
+  </p>
+  <p class="spendline" id="spendline"></p>
+</div>
+
+{% if setup_error %}
+<div class="card"><p class="err">The Money Machine tables are not ready. {{ setup_error }}</p>
+<p class="small">On the server: <code>python -m money_machine.ensure</code></p></div>
+{% endif %}
+
+<div class="card">
+  <h2>Log a call</h2>
+  <div class="help">
+    <p><b>Log a call:</b> <code>SYMBOL &nbsp; DAYS &nbsp; up/down &nbsp; CONFIDENCE &nbsp; why, and what would prove you wrong</code></p>
+    <ul>
+      <li><b>DAYS</b> is 5 or 20 trading days.</li>
+      <li><b>up/down</b> is the direction you're calling. It's also scored against SPY and the sector fund.</li>
+      <li><b>CONFIDENCE:</b> 0.50 is a coin flip, 0.70 means you'd be surprised to be wrong, 0.90 is near certain (use rarely).</li>
+      <li>A call locks at the next US market open and <b>can't be changed afterward.</b> Check the preview before you confirm.</li>
+    </ul>
+    <p>Examples:</p>
+    <ol>
+      <li><code class="ex">TSLA 20 up 0.70 Robotaxi registrations still climbing. Wrong if TSLA trails XLK by 5%+.</code></li>
+      <li><code class="ex">SMH 5 down 0.55 Chip bounce looks tired. Wrong if SMH beats SPY this week.</code></li>
+      <li><code class="ex">SPCX 20 up 0.60 Dec 8 unlock selling already priced in. Wrong if it closes under $120.</code></li>
+      <li><code class="ex">XBI 5 up 0.50 Pure hunch. Logging it to see if my hunches are worth anything.</code></li>
+    </ol>
+    <p class="small">Symbols: anything on My First List plus the benchmark ETFs. Type a company name and the preview will suggest the ticker.</p>
+  </div>
+  <form id="callform" class="row" style="margin-top:12px" autocomplete="off">
+    <input type="text" id="calltext" name="text" aria-label="Call"
+           placeholder="TSLA 20 up 0.70 Robotaxi registrations still climbing. Wrong if TSLA trails XLK by 5%+.">
+    <button class="primary" type="submit" id="previewbtn">Preview</button>
+  </form>
+  <div id="callmsg" class="err" hidden></div>
+  <div id="preview" class="preview" hidden></div>
+</div>
+
+<div class="card">
+  <h2>Your open calls</h2>
+  <div id="opencalls">
+    <p class="small">No open calls.</p>
+  </div>
+</div>
+
+{% macro money(v) %}<span class="{{ 'up' if v >= 0 else 'down' }}">{{ '+' if v >= 0 else '−' }}${{ '{:,.2f}'.format(v|abs) }}</span>{% endmacro %}
+{% macro summary(label, sm, note, month=None) %}
+  <div class="card sumcard" id="sum-{{ label|lower }}">
+    <h2><span class="cohort {{ label|lower }}">{{ label }}</span> trades</h2>
+    {% if month %}
+    <p class="monthname" id="month-name">{{ month.label }}</p>
+    <div class="mgrid" id="month-box">
+      <div class="mcell"><span class="small">Wins</span><b class="up">{{ month.win_count }}</b>
+        <span class="up">+${{ '{:,.2f}'.format(month.win_amount) }}</span></div>
+      <div class="mcell"><span class="small">Losses</span><b class="down">{{ month.loss_count }}</b>
+        <span class="down">{{ '−' if month.loss_amount < 0 else '' }}${{ '{:,.2f}'.format(month.loss_amount|abs) }}</span></div>
+      <div class="mcell mtotal {{ month.state }}" id="month-total"><span>Month total</span>
+        <b>{{ '+' if month.total >= 0 else '−' }}${{ '{:,.2f}'.format(month.total|abs) }}</b>
+        <span>{{ month.trade_count }} trade{{ '' if month.trade_count == 1 else 's' }}</span></div>
+    </div>
+    <p style="margin:8px 0 12px"><a class="btn" id="calendar-link"
+       href="{{ url_for('money.trade_calendar', year=month.year, month=month.month) }}">Calendar &rarr;</a></p>
+    <p class="small" style="margin:0">All months</p>
+    {% endif %}
+    {% if not sm.count %}
+      <p class="small" style="margin:0">No trades yet.</p>
+    {% else %}
+      <p class="big" style="margin:0">{{ money(sm.total) }}</p>
+      <p style="margin:4px 0 0">{{ sm.count }} trade{{ '' if sm.count == 1 else 's' }} &middot;
+        win rate {{ '{:.0f}%'.format(sm.win_rate * 100) }} ({{ sm.wins }} won, {{ sm.losses }} lost)</p>
+      <p class="small" style="margin:4px 0 0">Best {{ sm.best.symbol }} {{ money(sm.best.gain) }} ({{ sm.best.on }})
+        &middot; worst {{ sm.worst.symbol }} {{ money(sm.worst.gain) }} ({{ sm.worst.on }})</p>
+      {% if sm.avg_win is not none or sm.avg_loss is not none %}
+      <p style="margin:6px 0 0">Avg win {% if sm.avg_win is none %}n/a{% else %}{{ money(sm.avg_win) }}{% if sm.avg_win_pct is not none %} ({{ '{:+.2f}%'.format(sm.avg_win_pct) }}){% endif %}{% endif %}
+        &middot; avg loss {% if sm.avg_loss is none %}n/a{% else %}{{ money(sm.avg_loss) }}{% if sm.avg_loss_pct is not none %} ({{ '{:+.2f}%'.format(sm.avg_loss_pct) }}){% endif %}{% endif %}</p>
+      {% endif %}
+      {% if sm.payoff is not none %}
+      <p class="small" style="margin:4px 0 0">Payoff {{ '{:.2f}'.format(sm.payoff) }} : 1
+        (breakeven win rate {{ '{:.0f}%'.format(sm.breakeven_win_rate * 100) }})</p>
+      {% elif sm.wins and not sm.losses %}
+      <p class="small" style="margin:4px 0 0">Payoff n/a (no losses yet, so no breakeven win rate).</p>
+      {% elif sm.losses and not sm.wins %}
+      <p class="small" style="margin:4px 0 0">Payoff n/a (no wins yet).</p>
+      {% endif %}
+      {% if sm.avg_size_wins is not none or sm.avg_size_losses is not none %}
+      <p class="small" style="margin:4px 0 0">Avg size: wins {% if sm.avg_size_wins is none %}n/a{% else %}${{ '{:,.2f}'.format(sm.avg_size_wins) }}{% endif %}
+        &middot; losses {% if sm.avg_size_losses is none %}n/a{% else %}${{ '{:,.2f}'.format(sm.avg_size_losses) }}{% endif %}</p>
+      {% endif %}
+      {% if sm.largest_loss_share is not none %}
+      <p class="small" style="margin:4px 0 0">Largest loss is {{ '{:.0f}%'.format(sm.largest_loss_share * 100) }} of total losses
+        ({{ sm.worst.symbol }}).</p>
+      {% endif %}
+      <p class="small" style="margin:4px 0 0">{{ sm.first_on }} to {{ sm.last_on }}. {{ note }}</p>
+    {% endif %}
+  </div>
+{% endmacro %}
+{% macro trade_table(rows) %}
+    <div style="overflow-x:auto">
+    <table>
+      <thead><tr><th>Date (Manila)</th><th>New/Old</th><th>Symbol</th><th>Trade</th><th class="num">Qty</th>
+        <th class="num">Price</th><th class="num">Realized</th><th class="num">%</th></tr></thead>
+      <tbody>
+      {% for t in rows %}
+        <tr><td>{{ t.label }} <span class="small">{{ t.time }}</span></td>
+          <td><span class="cohort {{ t.cohort }}">{{ t.cohort|capitalize }}</span></td><td><b>{{ t.symbol }}</b></td><td>{{ t.what }}</td>
+          <td class="num">{{ '{:g}'.format(t.quantity) }}</td>
+          <td class="num">{{ '' if t.price is none else '${:,.2f}'.format(t.price) }}</td>
+          <td class="num {{ 'up' if t.gain >= 0 else 'down' }}">{{ '+' if t.gain >= 0 else '−' }}${{ '{:,.2f}'.format(t.gain|abs) }}</td>
+          <td class="num {{ 'up' if t.gain >= 0 else 'down' }}">{{ '' if t.gain_pct is none else '{:+.2f}%'.format(t.gain_pct) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+{% endmacro %}
+{% set tr = panels.trades if panels else None %}
+<div class="sums">
+  {{ summary("New", tr.new.summary if tr else {"count": 0}, "Your trading experiment; updates as new trades come in.", tr.month if tr else None) }}
+  {{ summary("Old", tr.old.summary if tr else {"count": 0}, "Before the experiment; fixed.") }}
+</div>
+<div class="card" id="trades">
+  <h2>Your realized trades</h2>
+  {% if not tr or not tr.count %}
+    <p class="small">No trades recorded yet.</p>
+  {% else %}
+    {% if tr.new.rows %}{{ trade_table(tr.new.rows) }}{% else %}<p class="small">No new trades yet.</p>{% endif %}
+    {% if tr.old.rows %}
+    <details id="oldtrades" style="margin-top:10px">
+      <summary>Old trades ({{ tr.old.summary.count }}, before the experiment)</summary>
+      {{ trade_table(tr.old.rows) }}
+    </details>
+    {% endif %}
+    <p class="small" style="margin:8px 0 0">From Robinhood&rsquo;s Realized profit &amp; loss. &ldquo;Buy to close&rdquo; covers a short.
+      New = on or after the configured cohort start date.</p>
+  {% endif %}
+</div>
+
+<div class="split">
+  <div class="card">
+    <h2>Latest brief</h2>
+    <div class="row" style="margin-bottom:8px">
+      <button type="button" class="ghost" id="briefprev" disabled>Previous</button>
+      <span id="brieflabel" class="small">{% if not brief %}No brief yet. The first one arrives after a US session closes, after the US market close.{% else %}{{ brief.subject }}{% endif %}</span>
+      <button type="button" class="ghost" id="briefnext" disabled>Next</button>
+    </div>
+    <iframe class="brief" id="brief" sandbox title="Daily brief"></iframe>
+  </div>
+  <div>
+    <div class="card">
+      <h2>Scoreboard</h2>
+      <div class="row toggle" id="modetoggle" style="margin-bottom:8px">
+        <button type="button" data-mode="abs" aria-pressed="true">abs</button>
+        <button type="button" class="ghost" data-mode="spy" aria-pressed="false">SPY</button>
+        <button type="button" class="ghost" data-mode="sector" aria-pressed="false">sect</button>
+      </div>
+      <div id="scoreboard"></div>
+    </div>
+    <div class="card">
+      <h2>Thesis tracker</h2>
+      <div id="thesis"></div>
+    </div>
+  </div>
+</div>
+</div>
+<script id="boot" type="application/json">{{ {
+  "pending": pending, "panels": panels, "brief": brief
+} | tojson }}</script>
+<script src="{{ url_for('money.static', filename='money/money.js') }}"></script>
+</body>
+</html>

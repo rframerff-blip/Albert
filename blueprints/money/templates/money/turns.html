@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>Turn board &middot; The Money Machine</title>
+{% include "money/_trade_pages_style.html" %}
+<style>
+.limit { color: var(--muted); margin: 8px 0 0; }
+button.power { font-size: 18px; padding: 12px 18px; }
+button.power.on { background: var(--teal); color: #fff; }
+button.power.off { background: #8a847c; color: #fff; }
+.scroll { overflow-x: auto; }
+table.board { min-width: 980px; }
+td.up { background: #e3f1ee; color: var(--teal2); font-weight: 700; }
+td.down { background: #f8e1d6; color: var(--down); font-weight: 700; }
+tbody.dim, tr.dim { color: var(--muted); }
+.chip { display: inline-block; font-size: 11px; font-weight: 700; letter-spacing: .04em;
+        padding: 1px 6px; border-radius: 99px; background: #fbf3e4; color: #8a5a12; }
+.err { color: var(--red); }
+input[type=number], input[type=date], input[type=text], select {
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: 15px inherit; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+a.on { background: var(--teal2); }
+.early { color: #8a847c; }
+@media (max-width: 800px) {
+  .wrap { padding: 12px 8px 48px; }
+  h1 { font-size: 18px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="bar">
+  <h1>THE MONEY MACHINE</h1>
+  <span>
+    <a class="back" href="{{ url_for('money.index') }}">&larr; Money Machine</a>
+    <a class="exit" href="{{ exit_url }}">Exit</a>
+  </span>
+</header>
+{% if error or not view %}
+<div class="card"><p class="err">The Turn board isn't available: {{ error or 'no data' }}</p></div>
+{% else %}
+<div class="card" id="top">
+  <h2>Turn board</h2>
+  <p class="limit">{{ view.board.limit }}</p>
+  <form method="post" action="{{ url_for('money.turns_power') }}" class="row" style="margin-top:12px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="on" value="{{ 'false' if view.board.on else 'true' }}">
+    <button class="power {{ 'on' if view.board.on else 'off' }}" id="power" type="submit">Board: {{ 'ON' if view.board.on else 'OFF' }}</button>
+    <span class="small" id="feed">{{ view.board.feed }}</span>
+  </form>
+  {% if not view.board.on %}<p class="small" id="off-line">{{ view.board.off_line }}</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Board</h2>
+  <div class="scroll">
+  <table class="board" id="board">
+    <thead><tr>
+      <th>Symbol</th><th class="num">Last</th><th class="num">Day</th><th class="num">Versus bench</th>
+      <th>Move</th><th>State</th><th>VWAP</th><th class="num">Rel vol</th>
+      <th>Last event</th><th>Wrong</th><th class="num">Shares</th>
+    </tr></thead>
+    <tbody id="board-body" class="{{ '' if view.board.on else 'dim' }}">
+    {% for row in view.board.rows %}
+      <tr>
+        <td><a href="{{ row.href }}">{{ row.symbol }}</a>
+          {% if row.shock %}<span class="chip">SHOCK</span>{% endif %}
+          {% if row.thin %}<span class="small">thin on the live feed</span>{% endif %}
+          {% if row.story %}<span class="small">{{ row.story.text }} ({{ row.story.when }})</span>{% endif %}
+        </td>
+        <td class="num">{{ row.last }}</td>
+        <td class="num">{{ row.day }}</td>
+        <td class="num">{{ row.versus }}</td>
+        <td>{{ row.move }}</td>
+        <td class="{{ row.state_class }}">{{ row.state }}</td>
+        <td>{{ row.vwap }}</td>
+        <td class="num">{{ row.rel }}</td>
+        <td>{{ row.last_event }}</td>
+        <td>{{ row.stop }}{% if row.chip %} <span class="chip">{{ row.chip }}</span>{% endif %}</td>
+        <td class="num">{{ row.shares }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Today's events</h2>
+  <div class="scroll">
+  <table id="events">
+    <thead><tr><th>Time</th><th>Stock</th><th>Test</th><th>Direction</th><th class="num">Price</th>
+      <th>Wrong</th><th class="num">Distance</th><th class="num">Shares</th></tr></thead>
+    <tbody>
+    {% for ev in view.board.events %}
+      <tr>
+        <td>{{ ev.time }}</td><td>{{ ev.symbol }}</td><td>{{ ev.detector }}</td>
+        <td class="{{ ev.direction }}">{{ ev.direction }}</td><td class="num">{{ ev.price }}</td>
+        <td>{{ ev.stop }}{% if ev.chip %} <span class="chip">{{ ev.chip }}</span>{% endif %}</td>
+        <td class="num">{{ ev.distance }}</td><td class="num">{{ ev.shares }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="small">No turn events yet today.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Sizer</h2>
+  <form method="get" action="{{ url_for('money.turns') }}" class="row">
+    <input name="size" value="{{ view.size_symbol }}" aria-label="Stock" placeholder="NVDA">
+    <input name="entry" inputmode="decimal" value="{{ view.entry }}" aria-label="Entry price" placeholder="Entry">
+    <input name="stop" inputmode="decimal" value="{{ view.stop }}" aria-label="Stop price" placeholder="Stop">
+    <button class="primary" type="submit">Size</button>
+  </form>
+  {% if view.quote %}
+  <p id="sizer-out"><b>{{ view.quote.sized.shares if view.quote.sized.shares is not none else 'set your risk' }}</b> shares.
+    Dollars at risk ${{ '%.2f'|format(view.quote.sized.risk_at_stop or 0) }}.
+    Position ${{ '%.2f'|format(view.quote.sized.position or 0) }}.
+    {% if view.quote.sized.note %}{{ view.quote.sized.note }}{% endif %}
+    {% if view.quote.sized.chip %}<span class="chip">{{ view.quote.sized.chip }}</span>{% endif %}
+  </p>
+  <p class="small">{{ view.quote.gaps }}</p>
+  <p class="small">{{ view.quote.robinhood }}</p>
+  {% endif %}
+  <form method="post" action="{{ url_for('money.turns_settings') }}" class="row" style="margin-top:10px">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>Risk per trade $ <input name="risk_per_trade_usd" type="number" min="0" step="1" value="{{ view.risk or '' }}"></label>
+    <label>Max position $ <input name="max_position_usd" type="number" min="0" step="1" value="{{ view.cap or '' }}"></label>
+    <button type="submit">Save</button>
+  </form>
+</div>
+
+<div class="card" id="focus">
+  <h2>Focus stocks</h2>
+  <p class="small" id="focus-count">{{ view.focus|length }} of 20 focus stocks.</p>
+  {% if view.focus_error %}<p class="err">{{ view.focus_error }}</p>{% endif %}
+  {% if view.ideas %}<p class="small">Suggestions: {{ view.ideas|join(', ') }}</p>{% endif %}
+  <form method="post" action="{{ url_for('money.turns_focus_add') }}" class="row">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input name="text" aria-label="Add a focus stock" placeholder="amd or nvidia">
+    <button type="submit">Add</button>
+  </form>
+  <table>
+    <thead><tr><th>Symbol</th><th>Name</th><th>Benchmark</th><th>Added</th><th></th></tr></thead>
+    <tbody>
+    {% for row in view.focus %}
+      <tr>
+        <td>{{ row.symbol }}</td><td>{{ row.name }}</td><td>{{ row.bench }}</td><td>{{ row.added }}</td>
+        <td>
+          <form method="post" action="{{ url_for('money.turns_focus_remove') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="symbol" value="{{ row.symbol }}">
+            <button type="submit">Remove</button>
+          </form>
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card">
+  <h2>Turn tests</h2>
+  <p class="small">
+    <a class="btn {{ 'on' if view.score_source == 'replay' else '' }}" href="{{ url_for('money.turns', scores='replay') }}">History</a>
+    <a class="btn" href="{{ url_for('money.turns', scores='live') }}">Live</a>
+    <a class="btn" href="{{ url_for('money.turns', scores='backfill') }}">Backfill</a>
+    {% if view.score_source == 'backfill' %}<span class="small">computed after the fact</span>{% endif %}
+  </p>
+  <form method="get" class="row">
+    <input type="hidden" name="scores" value="{{ view.score_source }}">
+    <input name="stock" value="{{ view.score_symbol }}" placeholder="One stock, or blank for all" aria-label="Scoreboard stock">
+    <button type="submit">Filter</button>
+  </form>
+  <p class="small">{{ view.r_note }}</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Test</th><th>n</th><th>Won at 60 min</th><th>Avg R at 60 min</th>
+      <th>Avg R at close</th><th>Stopped</th><th>Typical worst move against</th><th>Versus random</th></tr></thead>
+    <tbody>
+    {% for row in view.scores %}
+      <tr class="{{ 'early' if row.early else '' }}">
+        <td>{{ row.detector }} {{ row.direction }}{% if row.early %} too early{% endif %}</td>
+        <td class="num">{{ row.n }}</td>
+        <td class="num">{{ row.win }}</td>
+        <td class="num">{{ row.r60 }}</td>
+        <td class="num">{{ row.rclose }}</td>
+        <td class="num">{{ row.stopped }}</td>
+        <td class="num">{{ row.mae }}</td>
+        <td class="num">{{ row.versus }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Rule 5</h2>
+  <table>
+    <thead><tr><th>Signal</th><th>Scope</th><th class="num">n</th><th class="num">Won</th></tr></thead>
+    <tbody>
+    {% for row in view.rule5 %}
+      <tr><td>{{ row.signal }}</td><td>{{ row.scope }}</td><td class="num">{{ row.n }}</td><td class="num">{{ row.hit }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="card" id="history">
+  <h2>History</h2>
+  <form method="get" class="row">
+    <input name="hist_symbol" value="{{ request.args.get('hist_symbol','') }}" placeholder="Symbol" aria-label="History symbol">
+    <input type="date" name="hist_from" value="{{ request.args.get('hist_from','') }}">
+    <input type="date" name="hist_to" value="{{ request.args.get('hist_to','') }}">
+    <input name="hist_test" value="{{ request.args.get('hist_test','') }}" placeholder="Test" aria-label="History test">
+    <select name="hist_source">
+      {% for src in ('replay','live','backfill') %}
+      <option value="{{ src }}" {{ 'selected' if view.hist_source == src else '' }}>{{ src }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Show</button>
+    <a href="{{ url_for('money.turns_history_csv', hist_symbol=request.args.get('hist_symbol',''), hist_from=request.args.get('hist_from',''), hist_to=request.args.get('hist_to',''), hist_test=request.args.get('hist_test',''), hist_source=view.hist_source) }}">Download CSV</a>
+  </form>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>When</th><th>Stock</th><th>Test</th><th>Direction</th><th class="num">Price</th>
+      <th>Wrong</th><th class="num">R 60m</th><th class="num">R close</th></tr></thead>
+    <tbody>
+    {% for row in view.history.rows %}
+      <tr>
+        <td><a href="{{ row.href }}">{{ row.session }} {{ row.time }}</a></td>
+        <td>{{ row.symbol }}</td><td>{{ row.detector }}</td>
+        <td class="{{ row.direction }}">{{ row.direction }}</td>
+        <td class="num">{{ row.price }}</td><td>{{ row.stop }}</td>
+        <td class="num">{{ row.r60 }}</td><td class="num">{{ row.rclose }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="8" class="small">No rows for this filter.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="small">Page {{ view.history.page }} of {{ view.history.pages }} ({{ view.history.total }} rows).</p>
+</div>
+{% endif %}
+</div>
+<script>
+(function () {
+  const body = document.getElementById("board-body");
+  if (!body) return;
+  function cell(text, className) {
+    const td = document.createElement("td");
+    if (className) td.className = className;
+    td.textContent = text == null ? "" : String(text);
+    return td;
+  }
+  function draw(data) {
+    const feed = document.getElementById("feed");
+    if (feed) feed.textContent = data.feed || "";
+    body.className = data.on ? "" : "dim";
+    body.replaceChildren();
+    (data.rows || []).forEach(function (row) {
+      const tr = document.createElement("tr");
+      const symbol = document.createElement("td");
+      const link = document.createElement("a");
+      link.href = row.href;
+      link.textContent = row.symbol;
+      symbol.appendChild(link);
+      if (row.shock) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = " SHOCK";
+        symbol.appendChild(chip);
+      }
+      if (row.thin) symbol.appendChild(document.createTextNode(" thin on the live feed"));
+      if (row.story) symbol.appendChild(document.createTextNode(" " + row.story.text));
+      tr.appendChild(symbol);
+      tr.appendChild(cell(row.last, "num"));
+      tr.appendChild(cell(row.day, "num"));
+      tr.appendChild(cell(row.versus, "num"));
+      tr.appendChild(cell(row.move));
+      tr.appendChild(cell(row.state, row.state_class));
+      tr.appendChild(cell(row.vwap));
+      tr.appendChild(cell(row.rel, "num"));
+      tr.appendChild(cell(row.last_event));
+      const stop = cell(row.stop);
+      if (row.chip) {
+        const chip = document.createElement("span");
+        chip.className = "chip";
+        chip.textContent = " " + row.chip;
+        stop.appendChild(chip);
+      }
+      tr.appendChild(stop);
+      tr.appendChild(cell(row.shares, "num"));
+      body.appendChild(tr);
+    });
+  }
+  async function tick() {
+    try {
+      const res = await fetch("{{ url_for('money.turns_state') }}");
+      if (!res.ok) return;
+      draw(await res.json());
+    } catch (err) {}
+  }
+  setInterval(tick, 20000);
+})();
+</script>
+</body>
+</html>

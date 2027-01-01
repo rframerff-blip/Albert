@@ -1,0 +1,12 @@
+-r ../requirements.txt
+
+# Windows has no system IANA timezone database or Linux /proc filesystem.
+tzdata
+psutil
+ollama
+httpx
+numpy
+wyoming
+sounddevice
+pysilero-vad
+onnxruntime

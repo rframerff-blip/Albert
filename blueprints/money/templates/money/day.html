@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ on.strftime('%b') }} {{ on.day }}, {{ on.year }} trades &middot; The Money Machine</title>
+{% include "money/_trade_pages_style.html" %}
+</head>
+<body>
+<div class="wrap">
+<header class="bar">
+  <h1>THE MONEY MACHINE</h1>
+  <span><a class="back" href="{{ url_for('money.trade_calendar', year=on.year, month=on.month) }}">&larr; Calendar</a>
+  <a class="exit" href="{{ exit_url }}">Exit</a></span>
+</header>
+{% if error or not view %}
+  <div class="card"><p class="small">This day isn't available: {{ error or 'no data' }}</p></div>
+{% else %}
+<div class="card" id="day">
+  <h2 style="margin:0 0 8px;font-size:22px">{{ view.label }}</h2>
+  <div class="mgrid">
+    <div class="mcell"><span class="small">Trades</span><b>{{ view.count }}</b>
+      <span>{{ view.wins }} won, {{ view.losses }} lost</span></div>
+    <div class="mcell"><span class="small">Date (Manila)</span><b>{{ on.strftime('%b') }} {{ on.day }}</b><span class="small">New trades</span></div>
+    <div class="mcell mtotal {{ view.state }}" id="day-total"><span>Day total</span>
+      <b>{{ '+' if view.total >= 0 else '−' }}${{ '{:,.2f}'.format(view.total|abs) }}</b><span>&nbsp;</span></div>
+  </div>
+  {% if not view.rows %}
+    <p class="small" style="margin-top:12px">No New trades closed on this day.</p>
+  {% else %}
+  <div style="overflow-x:auto;margin-top:12px">
+  <table id="day-trades">
+    <thead><tr><th>Time (Manila)</th><th>Symbol</th><th>Trade</th><th class="num">Qty</th>
+      <th class="num">Price</th><th class="num">Realized</th><th class="num">%</th></tr></thead>
+    <tbody>
+    {% for t in view.rows %}
+      <tr><td>{{ t.time }}</td><td><b>{{ t.symbol }}</b></td><td>{{ t.what }}</td>
+        <td class="num">{{ '{:g}'.format(t.quantity) }}</td>
+        <td class="num">{{ '' if t.price is none else '${:,.2f}'.format(t.price) }}</td>
+        <td class="num {{ 'up' if t.gain >= 0 else 'down' }}">{{ '+' if t.gain >= 0 else '−' }}${{ '{:,.2f}'.format(t.gain|abs) }}</td>
+        <td class="num {{ 'up' if t.gain >= 0 else 'down' }}">{{ '' if t.gain_pct is none else '{:+.2f}%'.format(t.gain_pct) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+</div>
+</body>
+</html>

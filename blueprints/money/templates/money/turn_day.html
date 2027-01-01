@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if view %}{{ view.symbol }} {{ view.session }}{% endif %} &middot; Turn board</title>
+{% include "money/_trade_pages_style.html" %}
+<style>
+.sources a.on { background: var(--teal2); }
+</style>
+{% if view and view.refresh %}<meta http-equiv="refresh" content="20">{% endif %}
+</head>
+<body>
+<div class="wrap">
+<header class="bar">
+  <h1>THE MONEY MACHINE</h1>
+  <span>
+    <a class="back" href="{{ url_for('money.turns') }}">&larr; Turn board</a>
+    <a class="exit" href="{{ exit_url }}">Exit</a>
+  </span>
+</header>
+{% if error or not view %}
+<div class="card"><p class="small">This day isn't available: {{ error or 'no data' }}</p></div>
+{% else %}
+<div class="card">
+  <div class="nav">
+    {% if view.prev %}<a class="btn" href="{{ url_for('money.turns_day', symbol=view.symbol, on=view.prev, source=view.source) }}">&larr;</a>{% else %}<a class="btn off">&larr;</a>{% endif %}
+    <h2>{{ view.symbol }}<br>{{ view.session }}</h2>
+    {% if view.next %}<a class="btn" href="{{ url_for('money.turns_day', symbol=view.symbol, on=view.next, source=view.source) }}">&rarr;</a>{% else %}<a class="btn off">&rarr;</a>{% endif %}
+  </div>
+  <p class="sources small">
+    {% for src, label in (('replay','History'), ('live','Live'), ('backfill','Backfill')) %}
+    <a class="btn {{ 'on' if view.source == src else '' }}" href="{{ url_for('money.turns_day', symbol=view.symbol, on=view.session.isoformat(), source=src) }}">{{ label }}</a>
+    {% endfor %}
+    {% if view.source == 'backfill' %} computed after the fact{% endif %}
+  </p>
+  {% if view.svg %}{{ view.svg|safe }}{% else %}<p class="small">No bars for this session.</p>{% endif %}
+  <p class="small">{{ view.note }}</p>
+  <table>
+    <thead><tr><th>Time</th><th>Test</th><th>Direction</th><th class="num">Price</th><th class="num">R 60m</th><th class="num">R close</th></tr></thead>
+    <tbody>
+    {% for ev in view.events %}
+      <tr><td>{{ ev.time }}</td><td>{{ ev.detector }}</td><td class="{{ ev.direction }}">{{ ev.direction }}</td>
+        <td class="num">{{ ev.price }}</td><td class="num">{{ ev.r60 }}</td><td class="num">{{ ev.rclose }}</td></tr>
+    {% else %}
+      <tr><td colspan="6" class="small">No events for this source.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+</div>
+</body>
+</html>

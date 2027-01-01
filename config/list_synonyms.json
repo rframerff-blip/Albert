@@ -1,0 +1,4 @@
+{
+  "_comment": "Approved spoken synonyms for List my <X>: noun -> list_catalog.SOURCES key. Add with: python list_catalog.py --approve <noun> <source>",
+  "synonyms": {}
+}

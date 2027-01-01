@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tax view{% if view %} &middot; {{ view.year }}{% endif %} &middot; The Money Machine</title>
+{% include "money/_trade_pages_style.html" %}
+<style>
+.years { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+a.year { display: inline-block; text-decoration: none; border: 1px solid var(--line);
+         background: #fff; color: var(--ink); border-radius: 8px; padding: 6px 12px; font-weight: 600; }
+a.year.on { background: var(--teal); color: #fff; border-color: var(--teal); }
+.note { background: #fbf3e4; color: #8a5a12; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.disclaimer { color: var(--muted); font-size: 13px; }
+.mgrid.four { grid-template-columns: repeat(4, 1fr); }
+#tax-rate { width: 5.5em; padding: 8px 10px; font: 16px inherit; border: 1px solid var(--line);
+            border-radius: 8px; }
+@media (max-width: 700px) { .mgrid.four { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="bar">
+  <h1>THE MONEY MACHINE</h1>
+  <span>
+    <a class="back" href="{{ url_for('money.index') }}">&larr; Money Machine</a>
+    <a class="exit" href="{{ exit_url }}">Exit</a>
+  </span>
+</header>
+{% if error or not view %}
+  <div class="card"><p class="small">The tax view isn't available: {{ error or 'no data' }}</p></div>
+{% else %}
+{% macro money(v) %}<span class="{{ 'up' if v >= 0 else 'down' }}">{{ '+' if v >= 0 else '−' }}${{ '{:,.2f}'.format(v|abs) }}</span>{% endmacro %}
+<div class="card" id="tax">
+  <div class="nav">
+    {% if view.prev %}<a class="btn" id="prev-year" href="{{ url_for('money.tax', year=view.prev) }}">&larr; {{ view.prev }}</a>{% else %}<a class="btn off">&larr;</a>{% endif %}
+    <h2 id="tax-title">Tax view<br>{{ view.year }}</h2>
+    {% if view.next %}<a class="btn" id="next-year" href="{{ url_for('money.tax', year=view.next) }}">{{ view.next }} &rarr;</a>{% else %}<a class="btn off">&rarr;</a>{% endif %}
+  </div>
+  <p class="years" id="year-list">
+    {% for y in view.years %}
+    <a class="year{% if y == view.year %} on{% endif %}" href="{{ url_for('money.tax', year=y) }}">{{ y }}</a>
+    {% endfor %}
+  </p>
+  <p class="small">Every realized trade in the year, Old and New. Dates are Manila dates, the same way the rest of the Money Machine shows them.</p>
+
+  <div class="mgrid four" id="year-totals" style="margin-top:12px">
+    <div class="mcell"><span class="small">Realized gains</span><b class="up">{{ money(view.gain_amount) }}</b>
+      <span>{{ view.win_count }} winning trade{{ '' if view.win_count == 1 else 's' }}</span></div>
+    <div class="mcell"><span class="small">Realized losses</span><b class="down">{{ money(view.loss_amount) }}</b>
+      <span>{{ view.loss_count }} losing trade{{ '' if view.loss_count == 1 else 's' }}</span></div>
+    <div class="mcell mtotal {{ 'up' if view.net >= 0 else 'down' }}" id="year-net"><span>Net realized</span>
+      <b>{{ '+' if view.net >= 0 else '−' }}${{ '{:,.2f}'.format(view.net|abs) }}</b>
+      <span>{{ view.trade_count }} trade{{ '' if view.trade_count == 1 else 's' }}</span></div>
+    <div class="mcell" id="term-split"><span class="small">Short-term / long-term</span>
+      <b>All short-term</b>
+      <span class="small">No long-term trades recorded</span></div>
+  </div>
+
+  <p class="note" id="holding-note" style="margin-top:14px">
+    Holding period is not in the realized-trades list: there is no opening date or
+    purchase date on these rows, only the close. Every gain and loss here is treated
+    as <strong>short-term</strong> (taxed as ordinary income). Some of these trades may
+    actually have been held longer than a year; this screen cannot tell. Robinhood's
+    Form 1099-B is the record that will say short-term or long-term for each lot.
+  </p>
+
+  <h3 style="margin:22px 0 8px;font-size:16px">Month by month</h3>
+  <div style="overflow-x:auto">
+  <table id="month-table">
+    <thead><tr><th>Month</th><th class="num">Trades</th><th class="num">Gains</th>
+      <th class="num">Losses</th><th class="num">Net</th></tr></thead>
+    <tbody>
+    {% for m in view.months %}
+      <tr class="{{ m.state }}" id="m-{{ view.year }}-{{ '%02d'|format(m.month) }}">
+        <td>{{ m.label }}</td>
+        <td class="num">{{ m.count if m.count else '—' }}</td>
+        <td class="num">{% if m.count %}{{ money(m.gain_amount) }}{% else %}—{% endif %}</td>
+        <td class="num">{% if m.count %}{{ money(m.loss_amount) }}{% else %}—{% endif %}</td>
+        <td class="num">{% if m.count %}{{ money(m.net) }}{% else %}—{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+
+  <h3 style="margin:22px 0 8px;font-size:16px">Possible wash sales</h3>
+  <p class="small">A wash sale can apply when a security is sold at a loss and a
+    substantially identical one is bought within 30 days before or after that sale.
+    This list only uses the realized (closing) trades on file: a loss is flagged when
+    the <em>same symbol</em> appears again in this list within 30 days, either side.
+    Opening buys are not stored, so this cannot see a repurchase that was not later
+    closed, and a nearby close might only be another lot that was already held.
+    Flags are <strong>possible</strong> wash sales, not a determination.
+    <strong>Robinhood's Form 1099-B is authoritative</strong> for wash-sale
+    adjustments.</p>
+  {% if not view.washes %}
+    <p class="small" id="no-washes" style="margin-top:8px">No possible wash sales in {{ view.year }} from the trades on file.</p>
+  {% else %}
+  <p style="margin:8px 0"><b id="wash-count">{{ view.wash_count }} possible wash sale{{ '' if view.wash_count == 1 else 's' }}</b></p>
+  <div style="overflow-x:auto">
+  <table id="wash-table">
+    <thead><tr><th>Loss date (Manila)</th><th>Symbol</th><th>Trade</th>
+      <th class="num">Loss</th><th>Other trade of this symbol within 30 days</th></tr></thead>
+    <tbody>
+    {% for w in view.washes %}
+      <tr>
+        <td>{{ w.label }}</td>
+        <td><b>{{ w.symbol }}</b></td>
+        <td>{{ w.what }}</td>
+        <td class="num down">{{ money(w.gain) }}</td>
+        <td>{% for n in w.nearby %}{{ n.label }} {{ money(n.gain) }} ({{ n.when }}){% if not loop.last %}; {% endif %}{% endfor %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+
+  <h3 style="margin:22px 0 8px;font-size:16px">Rough estimated tax</h3>
+  <p class="small">A simple percentage applied to this year's <em>positive</em> net
+    short-term gain. It is not stored, and it does not use your filing status, other
+    income, state tax, the 3.8% net investment income tax, the $3,000 cap on using a
+    net capital loss against ordinary income, or any 1099 adjustment. Change the rate
+    if you want a different ordinary-income bracket.</p>
+  <p style="margin:10px 0">
+    <label for="tax-rate">Federal ordinary rate</label>
+    <input id="tax-rate" type="number" min="0" max="100" step="0.1" value="{{ view.default_rate }}"> %
+  </p>
+  <p class="small" id="tax-base">
+    {% if view.taxable > 0 %}
+      Applied to net short-term gain of {{ money(view.taxable) }}:
+    {% else %}
+      Net short-term result is {{ money(view.net) }}, so the estimate is $0.00 (a net loss does not create tax here).
+    {% endif %}
+  </p>
+  {% set est = (view.taxable * view.default_rate / 100) %}
+  <p class="big" id="tax-estimate" style="margin:6px 0 0">{{ '+' if est >= 0 else '−' }}${{ '{:,.2f}'.format(est|abs) }}</p>
+
+  <div class="disclaimer" id="tax-disclaimer" style="margin-top:18px">
+    <p>Short-term gains are taxed as ordinary income, at whatever rate applies to the
+      rest of your taxable income. Long-term gains (assets held more than a year) have
+      their own rates; this screen cannot split them, as noted above.</p>
+    <p>If the gains are large, you may need to make quarterly estimated tax payments
+      so you are not underpaid at filing time.</p>
+    <p>Robinhood's Form 1099-B is what you'll import into TurboTax (or give to a
+      preparer). It will include wash-sale adjustments and the short-term / long-term
+      split this screen does not have.</p>
+    <p><strong>This is not tax advice.</strong> It is a rough view of the trades on
+      file. Check the figures with a tax preparer before you file or pay anything.</p>
+  </div>
+</div>
+<script>
+(function () {
+  var input = document.getElementById("tax-rate");
+  var out = document.getElementById("tax-estimate");
+  var taxable = {{ view.taxable }};
+  function fmt(n) {
+    var abs = Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return (n >= 0 ? "+" : "\u2212") + "$" + abs;
+  }
+  function update() {
+    var rate = parseFloat(input.value);
+    if (!isFinite(rate) || rate < 0) { out.textContent = "—"; return; }
+    out.textContent = fmt(Math.round(taxable * (rate / 100) * 100) / 100);
+  }
+  input.addEventListener("input", update);
+  update();
+})();
+</script>
+{% endif %}
+</div>
+</body>
+</html>
