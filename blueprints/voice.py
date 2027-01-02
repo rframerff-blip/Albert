@@ -2274,6 +2274,28 @@ COMMANDS = {
         "Edit id number, then the number, to open that report in the Lab record editor.",
         "Print id number, then the number, to see the whole report.",
     ],
+    "receipts": [
+        "Go to Receipts, or pull up Receipts.",
+        "List my receipts.",
+        "List my receipts for December 2026. Or this month, last month, or a month name. Add totals only for merchant, date, and amount.",
+        "List my receipts by date from January 1, 2026 to December 31, 2026. Or this month, last month, this year, or in December.",
+        "List my receipts by category, then the category and date range, such as, list my receipts by category Groceries last month.",
+        "List my receipts by merchant, then the merchant and date range, such as, list my receipts by merchant Example Market from January 1, 2026 to January 31, 2026.",
+        "List receipts and totals, to open the Receipts list and totals screen.",
+        "List all my expenses. Or list all my expenses for a month, for receipts and paid purchase orders together.",
+    ],
+    "purchasing": [
+        "Go to Purchasing, or pull up Purchasing.",
+        "Go to Replies, or pull up Replies, to open vendor replies.",
+        "Show my orders.",
+        "What's on order. Or what is on order for a category.",
+        "What are my finished orders.",
+        "What requests haven't had a reply.",
+        "What still needs to be ordered.",
+        "List my paid purchases for December 2026. Or this month, last month, or closed purchases. Add totals only for compact lines.",
+        "List my vendors. List my purchase categories.",
+        "List all my expenses. Or for a month, to total receipts and paid purchase orders together.",
+    ],
     "money": [
         "Go to the Money Machine.",
         "Log a call: symbol, 5 or 20, up or down, confidence, and the reason.",
@@ -2319,6 +2341,8 @@ _CMD_DB = (
     ("notes", re.compile(r"\bnotes?\b", re.I)),
     ("workouts", re.compile(r"\b(?:workouts?|exercises?|routines?|gym)\b", re.I)),
     ("labs", re.compile(r"\b(?:labs?|lab results|blood ?work)\b", re.I)),
+    ("receipts", re.compile(r"\b(?:receipts?|expenses?)\b", re.I)),
+    ("purchasing", re.compile(r"\b(?:purchas(?:e|es|ing)|purchase\s+orders?|orders?|vendors?|replies)\b", re.I)),
     ("money", re.compile(r"\bmoney(?:\s*machine|\s+screen)?\b|\bcalls\b", re.I)),
     ("phrasing", re.compile(r"\b(?:phras(?:e|es|ing)|unmatched)\b", re.I)),
     ("calendar", re.compile(r"\b(?:google\s+calendar|calendar|reminders?|schedule)\b", re.I)),
@@ -3800,7 +3824,7 @@ def music_control_text(text):
                                     _MUSIC_WHAT, _MUSIC_BACK, _MUSIC_RESTART, _PLAY, _PLAYLIST, _ALBUM_BY, _ALBUM_OF, _QUIT, _BYE, _NEWS_RE, _WORKOUT_CALENDAR,
                                     _DRUG_CALENDAR, _PURCHASING_NAV)):
         return True
-    if is_note_nav(t):
+    if is_note_nav(t) or is_receipt_range(t):
         return True
     from blueprints import page_nav
     found = page_nav.interpret(t)
@@ -5866,6 +5890,47 @@ def _purchase_month_turn(s, text, tools_called, timings, t0, raw_text):
     return rec
 
 
+# "List my receipts by date / category / merchant <range>" -> /receipts/list screen.
+import receipt_range                      # noqa: E402
+
+
+def is_receipt_range(text):
+    try:
+        return bool(receipt_range.parse(command_form(text)))
+    except Exception:                                             # noqa: BLE001
+        return False
+
+
+def _receipt_range_turn(s, text, tools_called, timings, t0, raw_text):
+    """Open the List Receipts and Totals screen with fields prefilled. None: not ours."""
+    if _note_open(s) or s.get("pending"):
+        return None
+    try:
+        parsed = receipt_range.parse(command_form(text))
+    except Exception as e:                                        # noqa: BLE001
+        _log({"event": "receipt_range_error", "error": repr(e)[:300]})
+        return None
+    if parsed is None:
+        return None
+    url = receipt_range.build_url(parsed, return_to="albert")
+    line = receipt_range.spoken_line(parsed)
+    for k in ("notes_list", "labs_list", "email", "news", "list_pager"):
+        s.pop(k, None)
+    _clear_push(s)
+    tools_called.append({"name": "receipt_range", "args": {
+        "mode": parsed.get("mode") or "",
+        "from": parsed["date_from"].isoformat() if parsed.get("date_from") else "",
+        "to": parsed["date_to"].isoformat() if parsed.get("date_to") else "",
+        "category": parsed.get("category") or "",
+        "merchant": parsed.get("merchant") or "",
+    }})
+    rec = _reply(line, [line], "albert", True, tools_called, timings, t0, s, raw_text,
+                 kind="receipt_range")
+    rec["navigate"] = {"url": url}
+    _remember(s, "user", raw_text or text); _remember(s, "assistant", line)
+    return rec
+
+
 # "List my receipts for December 2026 [totals only]" (2026-12-13): receipt_month.py.
 import receipt_month                      # noqa: E402
 
@@ -6138,6 +6203,10 @@ def turn(session_id, raw_text, on_hold=None, push_ask=True):
         return rec
     # "List my paid/closed purchases for <month> [totals only]" (purchase_month).
     rec = _purchase_month_turn(s, text, tools_called, timings, t0, raw_text)
+    if rec is not None:
+        return rec
+    # "List my receipts by date / category / merchant <range>" -> /receipts/list screen.
+    rec = _receipt_range_turn(s, text, tools_called, timings, t0, raw_text)
     if rec is not None:
         return rec
     # "List my receipts for <month> [totals only]" (receipt_month), before the catalog.
@@ -7026,6 +7095,11 @@ def api_local():
     rec = _purchase_month_turn(s, speech_normalize.normalize_input(q), [],
                                {"route": 0, "llm": 0, "tools": 0, "total": 0}, time.perf_counter(), q)
     if rec is not None:                        # "List my paid purchases for November 2026", typed
+        _log({"event": "local", "text": q, "kind": rec.get("kind")})
+        return _json_resp({"question": q, **rec})
+    rec = _receipt_range_turn(s, speech_normalize.normalize_input(q), [],
+                              {"route": 0, "llm": 0, "tools": 0, "total": 0}, time.perf_counter(), q)
+    if rec is not None:
         _log({"event": "local", "text": q, "kind": rec.get("kind")})
         return _json_resp({"question": q, **rec})
     rec = _receipt_month_turn(s, speech_normalize.normalize_input(q), [],

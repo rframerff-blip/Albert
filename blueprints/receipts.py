@@ -192,8 +192,30 @@ h1 { font-size:20px; margin:0 0 2px; } .sub { color:var(--mut); margin:0 0 18px;
 .banner.warn { border-color:#eecb94; background:#fdf2e2; color:var(--warn); }
 label { display:block; font-size:12px; color:var(--mut); margin:10px 0 3px;
         text-transform:uppercase; letter-spacing:.4px; }
-input[type=text], textarea { width:100%; padding:7px 9px; border:1px solid var(--line);
+input[type=text], input[type=date], textarea { width:100%; padding:7px 9px; border:1px solid var(--line);
         border-radius:6px; font:inherit; background:#fff; }
+a.btn { display:inline-block; text-decoration:none; color:var(--ink); text-align:center; }
+a.btn.primary { color:#fff; }
+a.btn.exit { color:var(--mut); }
+.search-row { display:grid; grid-template-columns:1fr 1fr auto; gap:10px 12px; align-items:end;
+              padding:10px 0; border-bottom:1px solid var(--line); }
+.search-row:last-child { border-bottom:0; padding-bottom:0; }
+.search-row.with-filter { grid-template-columns:1.35fr 1fr 1fr auto; }
+.search-row label { margin:0 0 3px; }
+.search-row .go-btn { min-width:68px; height:36px; padding:0 16px; }
+.table-wrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+table.rlist { width:100%; border-collapse:collapse; font-size:14px; }
+table.rlist th, table.rlist td { padding:8px 10px; border-bottom:1px solid var(--line);
+        text-align:left; vertical-align:top; }
+table.rlist th { font-size:12px; text-transform:uppercase; letter-spacing:.4px;
+        color:var(--mut); background:#f5f3ec; }
+table.rlist td.num, table.rlist th.num { text-align:right; white-space:nowrap;
+        font-variant-numeric:tabular-nums; }
+table.rlist tfoot td { font-weight:600; background:#f5f3ec; border-top:2px solid var(--line); }
+.rlinks a { color:var(--accent); text-decoration:none; white-space:nowrap; }
+.rlinks a:hover { text-decoration:underline; }
+.rlinks .sep { color:var(--mut); margin:0 4px; }
+.empty-row { color:var(--mut); text-align:center; padding:18px 10px !important; }
 textarea { min-height:88px; resize:vertical; }
 .grid { display:grid; grid-template-columns:1fr 1fr; gap:0 18px; }
 .btns { display:flex; gap:10px; flex-wrap:wrap; margin-top:18px; }
@@ -209,6 +231,8 @@ textarea { min-height:88px; resize:vertical; }
 .hint { font-size:12px; color:var(--mut); margin:8px 0 0; }
 @media (max-width:640px) {
   .grid { grid-template-columns:1fr; }
+  .search-row, .search-row.with-filter { grid-template-columns:1fr; }
+  .search-row .go-btn { width:100%; min-height:44px; }
   .btns .btn { flex:1 1 auto; min-height:44px; }
 }
 .progress-card { display:none; align-items:flex-start; gap:14px; }
@@ -537,6 +561,9 @@ EDIT = """
   <button class="btn" name=action value=search type=submit>Search</button>
 </div>
 </form>
+<div class=btns style="margin-top:12px">
+  <a class="btn primary" href="{{ list_url }}">List Receipts and Totals</a>
+</div>
 """
 
 
@@ -581,6 +608,119 @@ MANUAL = """
 </form>
 """
 
+
+
+LIST_SCREEN = """
+<div class=card>
+  <div style="font-weight:600;margin-bottom:6px">List Receipts and Totals</div>
+
+  <form class="search-row" method=get action="{{ url_for('.list_totals') }}">
+    <input type=hidden name=mode value=date>
+    {% if return_to %}<input type=hidden name=return_to value="{{ return_to }}">{% endif %}
+    <div><label for="date-from">From</label>
+      <input id="date-from" type=date name=from value="{{ form_vals.date.from }}"></div>
+    <div><label for="date-to">To</label>
+      <input id="date-to" type=date name=to value="{{ form_vals.date.to }}"></div>
+    <div><button class="btn primary go-btn" type=submit>Go</button></div>
+  </form>
+
+  <form class="search-row with-filter" method=get action="{{ url_for('.list_totals') }}">
+    <input type=hidden name=mode value=category>
+    {% if return_to %}<input type=hidden name=return_to value="{{ return_to }}">{% endif %}
+    <div><label for="cat-name">Category</label>
+      <input id="cat-name" type=text name=category list="receipt-categories"
+             value="{{ form_vals.category.category }}" placeholder="Category…" autocomplete=off></div>
+    <div><label for="cat-from">From</label>
+      <input id="cat-from" type=date name=from value="{{ form_vals.category.from }}"></div>
+    <div><label for="cat-to">To</label>
+      <input id="cat-to" type=date name=to value="{{ form_vals.category.to }}"></div>
+    <div><button class="btn primary go-btn" type=submit>Go</button></div>
+  </form>
+
+  <form class="search-row with-filter" method=get action="{{ url_for('.list_totals') }}">
+    <input type=hidden name=mode value=merchant>
+    {% if return_to %}<input type=hidden name=return_to value="{{ return_to }}">{% endif %}
+    <div><label for="merch-name">Merchant</label>
+      <input id="merch-name" type=text name=merchant list="receipt-merchants"
+             value="{{ form_vals.merchant.merchant }}" placeholder="Merchant…" autocomplete=off></div>
+    <div><label for="merch-from">From</label>
+      <input id="merch-from" type=date name=from value="{{ form_vals.merchant.from }}"></div>
+    <div><label for="merch-to">To</label>
+      <input id="merch-to" type=date name=to value="{{ form_vals.merchant.to }}"></div>
+    <div><button class="btn primary go-btn" type=submit>Go</button></div>
+  </form>
+
+  <datalist id="receipt-categories">
+    {% for c in categories %}<option value="{{ c }}">{% endfor %}
+  </datalist>
+  <datalist id="receipt-merchants">
+    {% for m in merchants %}<option value="{{ m }}">{% endfor %}
+  </datalist>
+</div>
+
+{% if ran %}
+<div class=card>
+  <div style="font-weight:600;margin-bottom:8px">{{ heading }}
+    <span class=mono style="font-weight:400;color:var(--mut)"> · {{ rows|length }} {{ 'receipt' if rows|length == 1 else 'receipts' }}</span>
+  </div>
+  <div class=table-wrap>
+    <table class=rlist>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Merchant</th>
+          <th>Category</th>
+          <th class=num>Amount</th>
+          <th>Notes</th>
+          <th>Receipt</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% if rows %}
+          {% for r in rows %}
+          <tr>
+            <td style="white-space:nowrap">{{ r.date_str }}</td>
+            <td>{{ r.merchant_name or '—' }}</td>
+            <td>{{ r.category or '—' }}</td>
+            <td class=num>{{ r.amount_str }}</td>
+            <td>{{ r.notes_short }}</td>
+            <td class=rlinks>
+              <a href="{{ r.edit_url }}">Open</a>
+              {% if r.orig_url %}<span class=sep>·</span><a href="{{ r.orig_url }}" target="_blank" rel="noopener">Original</a>{% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr><td colspan=6 class=empty-row>No receipts found</td></tr>
+        {% endif %}
+      </tbody>
+      <tfoot>
+        {% if total_lines %}
+          {% for cur, amt_str in total_lines %}
+          <tr>
+            <td colspan=3>{{ 'Total' if loop.first else 'Total (' ~ cur ~ ')' }}</td>
+            <td class=num>{{ amt_str }}</td>
+            <td colspan=2>{% if loop.first and missing_amt %}<span class=hint>{{ missing_amt }} with no amount not counted</span>{% endif %}</td>
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr>
+            <td colspan=3>Total</td>
+            <td class=num>0.00</td>
+            <td colspan=2>{% if missing_amt %}<span class=hint>{{ missing_amt }} with no amount not counted</span>{% endif %}</td>
+          </tr>
+        {% endif %}
+      </tfoot>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class=btns>
+  <a class="btn" href="{{ back_url }}">Back to Receipts</a>
+  <a class="btn exit" href="{{ exit_url }}">Exit</a>
+</div>
+"""
 
 def page(body, pos="", msg=None, msg_kind="ok", import_busy=False):
     return render_template_string(
@@ -640,6 +780,7 @@ def render_screen(rec=None, receipt_id=None, source_path=None, draft=None,
         import_pos=import_pos,
         import_total=import_total,
         original_link=lambda rid: __import__("originals").link_html("receipt", rid),
+        list_url=url_for(".list_totals", **exit_nav.keep(exit_nav.key_from_request())),
     )
     return page(body, pos=pos, msg=msg, msg_kind=msg_kind,
                 import_busy=import_busy)
@@ -1270,6 +1411,17 @@ def index():
             import_pos=pos, import_total=len(full),
             msg=flash_msg, msg_kind=flash_kind,
             pos=f"import {pos} of {len(full)}")
+    rid_raw = (request.args.get("id") or "").strip()
+    if rid_raw.isdigit():
+        with connect() as conn, conn.cursor() as cur:
+            row = receipt_store.get_receipt(cur, int(rid_raw))
+            if row:
+                _, _, _, pos_n, total_n = receipt_store.nav(cur, row["id"])
+                return render_screen(
+                    rec=row, receipt_id=row["id"], mode="edit",
+                    msg=flash_msg, msg_kind=flash_kind,
+                    pos=f"{pos_n} of {total_n}" if total_n else "")
+        return render_screen(mode="idle", msg=f"Receipt {rid_raw} not found.", msg_kind="warn")
     return render_screen(mode="idle", msg=flash_msg, msg_kind=flash_kind)
 
 
@@ -1297,6 +1449,122 @@ def _progress_snapshot():
         snap = dict(snap, running=False, done=True, error=None,
                     phase="done", message="Processing\u2026")
     return snap
+
+
+
+
+@receipts_bp.get("/list")
+def list_totals():
+    """List Receipts and Totals screen: date range, category, and merchant filters."""
+    mode = (request.args.get("mode") or "").strip().lower()
+    if mode not in ("date", "category", "merchant"):
+        mode = ""
+    from_raw = (request.args.get("from") or "").strip()
+    to_raw = (request.args.get("to") or "").strip()
+    category = (request.args.get("category") or "").strip()
+    merchant = (request.args.get("merchant") or "").strip()
+    return_to = exit_nav.key_from_request()
+    keep = exit_nav.keep(return_to)
+
+    if not mode and (from_raw or to_raw or category or merchant):
+        mode = "category" if category else ("merchant" if merchant else "date")
+
+    form_vals = {
+        "date": {"from": from_raw if mode == "date" else "", "to": to_raw if mode == "date" else ""},
+        "category": {
+            "category": category if mode == "category" else "",
+            "from": from_raw if mode == "category" else "",
+            "to": to_raw if mode == "category" else "",
+        },
+        "merchant": {
+            "merchant": merchant if mode == "merchant" else "",
+            "from": from_raw if mode == "merchant" else "",
+            "to": to_raw if mode == "merchant" else "",
+        },
+    }
+
+    rows = []
+    total_lines = []
+    missing_amt = 0
+    ran = False
+    msg = None
+    msg_kind = "ok"
+    heading = "Results"
+
+    with connect() as conn, conn.cursor() as cur:
+        categories = receipt_store.distinct_categories(cur)
+        merchants = receipt_store.distinct_merchants(cur)
+        if mode:
+            try:
+                d_from = receipt_store.parse_date(from_raw)
+                d_to = receipt_store.parse_date(to_raw)
+                if d_from:
+                    form_vals[mode]["from"] = d_from.isoformat()
+                if d_to:
+                    form_vals[mode]["to"] = d_to.isoformat()
+                if mode == "category" and not category:
+                    msg, msg_kind = "Enter a category to search.", "warn"
+                elif mode == "merchant" and not merchant:
+                    msg, msg_kind = "Enter a merchant to search.", "warn"
+                else:
+                    raw_rows = receipt_store.list_receipts(
+                        cur,
+                        date_from=d_from,
+                        date_to=d_to,
+                        category=category if mode == "category" else None,
+                        merchant=merchant if mode == "merchant" else None,
+                    )
+                    totals, missing_amt = receipt_store.totals_by_currency(raw_rows)
+                    total_lines = [(c, f"{v:,.2f} {c}") for c, v in totals.items()]
+                    orig_mod = __import__("originals")
+                    for r in raw_rows:
+                        td = r.get("transaction_date")
+                        notes = " ".join((r.get("notes") or "").split())
+                        if len(notes) > 80:
+                            notes = notes[:77] + "…"
+                        rid = r["id"]
+                        rows.append({
+                            "id": rid,
+                            "date_str": td.isoformat() if hasattr(td, "isoformat") else (td or "—"),
+                            "merchant_name": r.get("merchant_name") or "",
+                            "category": r.get("category") or "",
+                            "amount_str": receipt_store.format_amount(r.get("total_amount"), r.get("currency")),
+                            "notes_short": notes,
+                            "edit_url": url_for(".index", id=rid, **keep),
+                            "orig_url": f"/original/receipt/{rid}" if orig_mod.available("receipt", rid) else "",
+                        })
+                    ran = True
+                    span = ""
+                    if d_from and d_to:
+                        span = f" ({d_from.isoformat()} to {d_to.isoformat()})"
+                    elif d_from:
+                        span = f" (from {d_from.isoformat()})"
+                    elif d_to:
+                        span = f" (through {d_to.isoformat()})"
+                    if mode == "category":
+                        heading = f"Category: {category}{span}"
+                    elif mode == "merchant":
+                        heading = f"Merchant: {merchant}{span}"
+                    else:
+                        heading = f"All receipts{span}" if span else "All receipts"
+            except ValueError as e:
+                msg, msg_kind = str(e), "err"
+
+    body = render_template_string(
+        LIST_SCREEN,
+        form_vals=form_vals,
+        categories=categories,
+        merchants=merchants,
+        rows=rows,
+        total_lines=total_lines,
+        missing_amt=missing_amt,
+        ran=ran,
+        heading=heading,
+        return_to=return_to,
+        back_url=url_for(".index", **keep),
+        exit_url=exit_nav.url(default="home", module="receipts"),
+    )
+    return page(body, pos="list & totals", msg=msg, msg_kind=msg_kind)
 
 
 @receipts_bp.get("/progress")

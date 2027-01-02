@@ -305,7 +305,7 @@ def screen_choices():
     return names + ["Drug Calendar", "Workout Calendar"]
 
 
-COMMAND_AREAS = ("drugs", "notes", "workouts", "labs", "money", "slack", "phrasing", "calendar")
+COMMAND_AREAS = ("drugs", "notes", "workouts", "labs", "receipts", "purchasing", "money", "slack", "phrasing", "calendar")
 _FREE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9 ,.:'/&+-]{0,59}$")
 
 
@@ -360,7 +360,7 @@ INTENTS = {
     "last_workout": ("When my last workout was.", {}, (), False, lambda s: "When was my last workout"),
     "news": ("Read the daily news digest.", {}, (), False, lambda s: "Give me the news"),
     "email_unread": ("List my unread email.", {}, (), False, lambda s: "List my email"),
-    "commands_list": ("Albert's list of commands, optionally for one area.", {"area": "drugs, notes, workouts, labs, money, slack, phrasing; optional"},
+    "commands_list": ("Albert's list of commands, optionally for one area.", {"area": "drugs, notes, workouts, labs, receipts, purchasing, money, slack, phrasing, calendar; optional"},
                       (), False, lambda s: f"What are the {s['area']} commands" if s.get("area") else "What are the commands"),
     "list_things": ("List items of another kind I keep, e.g. vendors, playlists, categories.", {"thing": "plural noun"}, ("thing",), False,
                     lambda s: f"List my {s['thing']}"),
