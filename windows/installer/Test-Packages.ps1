@@ -230,10 +230,11 @@ if ($errors) { throw "Models.ps1: $errors" }
         if (!$definition) { throw "Models.ps1 no longer defines $name." }
         . ([scriptblock]::Create($definition.Extent.Text))
     }
-    $state = @{ Calls = 0; Started = 0; ReadyAt = 6 }
+    $state = @{ Calls = 0; Started = 0; ReadyAt = 6; Processes = @() }
     $ollama = 'ollama.exe'
     $root = 'root'
     function Invoke-GpuSwitch { }
+    function Get-Process { $state.Processes }
     function Start-Sleep { }
     function Start-Process { $state.Started++; [pscustomobject]@{ HasExited = $true; ExitCode = 1 } }
     function Invoke-RestMethod {
@@ -245,6 +246,31 @@ if ($errors) { throw "Models.ps1: $errors" }
     if ($state.Started -ne 1 -or $state.Calls -ne 6) { throw 'Setup did not keep waiting for the Ollama that owns the port.' }
     Start-LocalOllama
     if ($state.Started -ne 1) { throw 'Setup started a second Ollama while one was answering.' }
+    # A fresh Ollama installation starts the tray app asynchronously.
+    $state.Calls = 0
+    $state.Started = 0
+    $state.ReadyAt = 6
+    Start-LocalOllama -JustInstalled
+    if ($state.Started -ne 0 -or $state.Calls -ne 6) { throw 'Setup did not wait for the newly installed Ollama tray app.' }
+    $state.Calls = 0
+    $state.Processes = @([pscustomobject]@{ StartTime = [datetime]::Now })
+    Start-LocalOllama
+    if ($state.Started -ne 0 -or $state.Calls -ne 6) { throw 'Launcher did not wait for a recently started Ollama process.' }
+
+    # If the existing process never answers, still start Ollama as a fallback.
+    & {
+        $state.Calls = 0
+        $state.Started = 0
+        $state.ReadyAt = 3
+        $grace = @{ Done = $false }
+        function Wait-LocalOllama([int]$Seconds) {
+            if (!$grace.Done) { $grace.Done = $true; return $false }
+            return $true
+        }
+        Start-LocalOllama -JustInstalled
+        if ($state.Started -ne 1) { throw 'Setup did not start Ollama after the startup grace period.' }
+    }
+    $state.Processes = @()
     $state.ReadyAt = [int]::MaxValue
     if (Wait-LocalOllama 1) { throw 'Wait-LocalOllama reported success without an answer.' }
 }

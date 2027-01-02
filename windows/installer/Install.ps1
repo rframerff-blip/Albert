@@ -274,7 +274,7 @@ if ($edition.edition -eq 'VL-4B') {
     $next += 'If that happens, open Albert and click Stop Albert Voice, just under the STT, TTS and Qwen status at the top. That one click stops speech only. Albert keeps running.'
     $next += 'To start voice again, click Start Albert Voice in the same place. After Stop Albert Voice, voice stays off the next time Albert starts, until you click Start Albert Voice.'
 }
-$pdfNote = 'Check the PDF in the executables folder for Tailscale setup and Albert setup. The file is Albert-Tailscale-and-Albert-Setup.pdf.'
+$pdfNote = 'For Tailscale and Albert setup, read Albert-Windows-Setup-Guide.pdf on the download page: https://github.com/rframerff-blip/Albert-Installers/releases/tag/v2026.12.21'
 $next += ''
 $next += $pdfNote
 $next | Set-Content -LiteralPath "$root\Next steps.txt"

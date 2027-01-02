@@ -98,8 +98,36 @@ function Wait-LocalOllama([int]$Seconds) {
 }
 
 function Start-LocalOllama {
+    param([switch]$JustInstalled)
+
     Invoke-GpuSwitch
-    if (Wait-LocalOllama 0) { return }
+    $running = $false
+    try {
+        $response = Invoke-RestMethod 'http://127.0.0.1:11434/api/version' -Method Get -TimeoutSec 3 -ErrorAction Stop
+        $running = [bool]($response -and $response.version)
+    } catch { }
+
+    if (!$running) {
+        # The Ollama tray app may still be starting its server, particularly
+        # right after installation. Give it time to answer before starting one.
+        $pending = [bool]$JustInstalled
+        if (!$pending) {
+            foreach ($proc in @(Get-Process -Name 'ollama app', 'ollama' -ErrorAction SilentlyContinue)) {
+                try {
+                    if (([datetime]::Now - $proc.StartTime).TotalSeconds -lt 60) {
+                        $pending = $true
+                        break
+                    }
+                } catch { }
+            }
+        }
+        if ($pending) { $running = Wait-LocalOllama 30 }
+    }
+    if ($running) {
+        Write-Host 'Ollama is already running.'
+        return
+    }
+
     # Ollama's installer also starts its own server. When that one takes the
     # port first, the server started here exits at once, so its exit is not a
     # failure: keep waiting for whichever server answers.
@@ -109,15 +137,17 @@ function Start-LocalOllama {
 }
 
 function Install-Ollama {
+    $justInstalled = $false
     if (!(Test-Path -LiteralPath $ollama)) {
         $setup = Get-PackageFile 'https://github.com/ollama/ollama/releases/download/v0.40.22/OllamaSetup.exe' `
             '540e14f8a23d49aa0af3fdcd558e920834482b0c8dfcb8d61ae6356a923dd988' "$root\downloads"
         $process = Start-Process $setup -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-' -PassThru
         $process.WaitForExit()
         if ($process.ExitCode -or !(Test-Path -LiteralPath $ollama)) { throw 'Ollama installation failed.' }
+        $justInstalled = $true
     }
     Write-Host 'If a Welcome to Ollama screen appears, click Continue, then close that screen with the X. Setup keeps going.'
-    Start-LocalOllama
+    Start-LocalOllama -JustInstalled:$justInstalled
 }
 
 function Install-Llama {
