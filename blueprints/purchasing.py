@@ -665,10 +665,6 @@ MACROS = """
 """
 
 FORM = """
-{% if not (o and o.order_id) %}
-{# 2026-12-09: Receipts button moved here from the home screen's Financial card (the user). New Order page only. #}
-<p class=receipts-link style="margin:0 0 8px"><a class="btn sm" href="/receipts/{{ '?return_to=albert' if from_albert }}">Receipts &rarr;</a></p>
-{% endif %}
 <h1>{{ 'Order #' ~ o.order_id if o and o.order_id else 'New order' }}
 {% if o and o.order_id %} <span class="chip {{ o.status }}">{{ labels.get(o.status, o.status) }}</span>{% endif %}</h1>
 <p class=sub>Fields from drugparms.md. <b>Send</b> saves the order and posts it to GrokSlack, leading with the Order Type.

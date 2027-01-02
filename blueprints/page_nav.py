@@ -233,8 +233,7 @@ def load_launchers(source=None):
             continue
         seen.add(ep)
         items.append((ep, label))
-    # 2026-12-09: the Receipts button moved from the home screen to the Purchasing New Order page.
-    # Keep it as a voice launcher ("go to receipts"), right after Purchasing.
+    # Receipts is on the home screen, directly below Purchasing.
     for ep, label, after in (EXTRA_LAUNCHERS if source is None else ()):
         if ep in seen:
             continue
@@ -245,7 +244,7 @@ def load_launchers(source=None):
 
 
 # (endpoint, label, insert after this endpoint) for launchers no longer on the home screen.
-EXTRA_LAUNCHERS = (("receipts.index", "Receipts", "purchasing.index"),)
+EXTRA_LAUNCHERS = ()
 
 
 def _catalog(source=None):

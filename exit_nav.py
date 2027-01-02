@@ -98,8 +98,12 @@ def resolve_key(default="home", module=None):
     """
     key = key_from_request()
     if key:
+        if module == "receipts" and key == "purchasing":
+            return "home"
         return key
     ref = key_from_referrer()
+    if module == "receipts" and ref == "purchasing":
+        return "home"
     if ref and ref != module:
         return ref
     return normalize_key(default) or "home"

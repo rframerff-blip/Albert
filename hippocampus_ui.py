@@ -277,9 +277,12 @@ HOME = """
 
 <div class=card>
   <h2>Financial</h2>
-  <div class=row>
+  <div class=row style="align-items:flex-start">
     <a class="btn primary" href="{{ url_for('money.index') }}">Money Machine &rarr;</a>
-    <a class="btn primary" href="{{ url_for('purchasing.index') }}">Purchasing &rarr;</a>
+    <div class=btn-stack style="align-self:flex-start">
+      <a class="btn primary" href="{{ url_for('purchasing.index') }}">Purchasing &rarr;</a>
+      <a class="btn primary" href="{{ url_for('receipts.index') }}">Receipts &rarr;</a>
+    </div>
     <a class="btn primary" href="{{ url_for('general_documents.index') }}">General Documents &rarr;</a>
   </div>
   <p class=hint>Money Machine: paper calls, locked at the next US open, then graded.
